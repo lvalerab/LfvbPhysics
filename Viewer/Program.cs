@@ -4,6 +4,8 @@
 // Si pusiste Physics.Core dentro de un namespace, añade: using Physics.Core;
 
 using Core.Fields;
+using Core.Fields.Electromagnetic;
+using Core.Fields.Gravity;
 using Core.Maths;
 using Core.Particulas;
 using ImGuiNET;
@@ -20,6 +22,7 @@ using Viewer.Opengl.Fragment;
 using Viewer.Opengl.Vertex;
 using Viewer.Scenes;
 using Viewer.Scenes.Basicas;
+using Viewer.Scenes.Dinamica;
 using Viewer.Scenes.Electromagnetismo;
 using Viewer.Scenes.Gravity;
 
@@ -50,8 +53,9 @@ internal unsafe class App
 
     readonly IWindow window;
     //readonly GeneralScena scena = new ParticulaScene(new LfvbPhysics.World(true,true,true));
-    readonly GeneralScena scena = new OrbitalEscena(new LfvbPhysics.World(true, true, false));
+    //readonly GeneralScena scena = new OrbitalEscena(new LfvbPhysics.World(true, true, false));
     //readonly GeneralScena scena = new TiroParabolicoParticulaScene(new LfvbPhysics.World(true, true, false));
+    readonly GeneralScena scena = new DinamicaScena(new LfvbPhysics.World(true, true, true));  
 
 
     readonly OrbitalCamera camera = new OrbitalCamera();
@@ -79,7 +83,7 @@ internal unsafe class App
 
     //Para el gdi
     ImGuiController imgui = null!;
-
+    int selectedParticulaIndex = -1;
 
 
     float[] instanceData = Array.Empty<float>();
@@ -683,8 +687,8 @@ internal unsafe class App
      *************************************************************************************/
       static readonly string[] LabelItems = { "Ninguna", "Nombre", "Nombre + datos" };
 
-    //static Vector3D ToV(Vec3 v) => new((float)v.X, (float)v.Y, (float)v.Z);
-    //static Vec3 FromV(Vector3 v) => new(v.X, v.Y, v.Z);
+    static Vector3 ToV(Core.Maths.Vector3D v) => new((float)v.X, (float)v.Y, (float)v.Z);
+    static Core.Maths.Vector3D FromV(Vector3 v) => new(v.X,v.Y, v.Z);
 
     // Panel de control: campos uniformes, simulación y visualización
     void DrawControlPanel()
@@ -695,34 +699,147 @@ internal unsafe class App
 
         ImGui.Text($"t = {scena.Time:0.00} s    partículas: {scena.world.Particulas.Count}");
 
-        // --- Campos uniformes ---
+        /***************** CAMPOS UNIFORMES *****************/
         ImGui.Separator();
-        ImGui.Text("Campos uniformes (arrastra o Ctrl+clic para escribir)");
-        //var g = ToV(scene.world.Gra);
-        //var e = ToV(scene.E);
-        //var b = ToV(scene.B);
-        /*bool changed = false;
-        changed |= ImGui.DragFloat3("g (m/s²)", ref g, 0.05f);
-        changed |= ImGui.DragFloat3("E (V/m)", ref e, 0.02f);
-        changed |= ImGui.DragFloat3("B (T)", ref b, 0.02f);
-        if (changed)
+        ImGui.Text("Definición de campos uniformes");
+        Vector3 g, e, b;
+        bool existeGrav = scena.world.Campos.Exists(c => c is Core.Fields.Gravity.UniformGravity);
+        bool existeE = scena.world.Campos.Exists(c => c is Core.Fields.Electromagnetic.UniformElectric);
+        bool existeB = scena.world.Campos.Exists(c => c is Core.Fields.Electromagnetic.UniformMagnetic);
+        bool changedG = false, changedE = false, changedB = false;
+        if (existeGrav)
         {
-            scene.Gravity = FromV(g);
-            scene.E = FromV(e);
-            scene.B = FromV(b);
-            scene.RefreshAccelerations();
-        }*/
+            g = ToV(((UniformGravity)scena.world.Campos.Find(c=>c is Core.Fields.Gravity.UniformGravity)).gravedad);
+            changedG = ImGui.DragFloat3("g (m/s²)", ref g, 0.05f);
+            if (changedG)
+            {
+                ((UniformGravity)scena.world.Campos.Find(c => c is Core.Fields.Gravity.UniformGravity)).gravedad = FromV(g);
+            }
+            if(ImGui.Button("Gravedad"))
+            {
+                ((UniformGravity)scena.world.Campos.Find(c => c is Core.Fields.Gravity.UniformGravity)).gravedad = new Core.Maths.Vector3D(0, -9.81, 0);
+            }
+            ImGui.SameLine();
+            if (ImGui.Button("Quitar Gravedad"))
+            {
+                ((UniformGravity)scena.world.Campos.Find(c => c is Core.Fields.Gravity.UniformGravity)).gravedad = new Core.Maths.Vector3D(0, 0, 0);
+            }
+        }
+        if(existeE)
+        {
+            e = ToV(((UniformElectric)scena.world.Campos.Find(c => c is Core.Fields.Electromagnetic.UniformElectric)).campoElectrico);
+            changedE = ImGui.DragFloat3("E (V/m)", ref e, 0.02f);
+            if (changedE)
+            {
+                ((UniformElectric)scena.world.Campos.Find(c => c is Core.Fields.Electromagnetic.UniformElectric)).campoElectrico = FromV(e);
+            }
+            if(ImGui.Button("A. lineal"))
+            {
+                ((UniformElectric)scena.world.Campos.Find(c => c is Core.Fields.Electromagnetic.UniformElectric)).campoElectrico = new Core.Maths.Vector3D(0, 1.5, 0);
+            }
+            ImGui.SameLine();
+            if (ImGui.Button("Quitar a. lineal"))
+            {
+                ((UniformElectric)scena.world.Campos.Find(c => c is Core.Fields.Electromagnetic.UniformElectric)).campoElectrico = new Core.Maths.Vector3D(0, 0, 0);
+            }
+        }
+        if (existeB)
+        {
+            b = ToV(((UniformMagnetic)scena.world.Campos.Find(c => c is Core.Fields.Electromagnetic.UniformMagnetic)).CampoMagnetico);
+            changedB = ImGui.DragFloat3("B (T)", ref b, 0.02f);
+            if (changedB)
+            {
+                ((UniformMagnetic)scena.world.Campos.Find(c => c is Core.Fields.Electromagnetic.UniformMagnetic)).CampoMagnetico = FromV(b);
+            }
+            if(ImGui.Button("Ciclotron"))
+            {
+                ((UniformMagnetic)scena.world.Campos.Find(c => c is Core.Fields.Electromagnetic.UniformMagnetic)).CampoMagnetico = new Core.Maths.Vector3D(0, 0, 1.5);
+            }
+            ImGui.SameLine();
+            if (ImGui.Button("Quitar ciclotron"))
+            {
+                ((UniformMagnetic)scena.world.Campos.Find(c => c is Core.Fields.Electromagnetic.UniformMagnetic)).CampoMagnetico = new Core.Maths.Vector3D(0, 0, 0);
+            }
+        }
 
-        /*void Preset(Vec3 gg, Vec3 ee, Vec3 bb)
+        if(ImGui.CollapsingHeader("Particulas",ImGuiTreeNodeFlags.DefaultOpen))
         {
-            scene.Gravity = gg; scene.E = ee; scene.B = bb;
-            scene.RefreshAccelerations();
-        }*/
-        //if (ImGui.Button("Sin campos")) Preset(Vec3.Zero, Vec3.Zero, Vec3.Zero);
-        //ImGui.SameLine();
-        //if (ImGui.Button("Gravedad")) Preset(new Vec3(0, -9.81, 0), Vec3.Zero, Vec3.Zero);
-        //ImGui.SameLine();
-        //if (ImGui.Button("Ciclotrón")) Preset(Vec3.Zero, new Vec3(0, 0, 0.4), new Vec3(0, 1, 0));
+            ImGui.Text("Partículas iniciales (no se borran al reiniciar la simulación)");   
+            if (ImGui.Button("Añadir")) {
+                scena.world.ParticulasIniciales.Add(new Particula { Nombre=$"P{scena.world.ParticulasIniciales.Count}", Masa = 1, Carga = +1, Posicion = Core.Maths.Vector3D.Zero, Velocidad = new Core.Maths.Vector3D(1, 0, 0) });
+                selectedParticulaIndex = scena.world.ParticulasIniciales.Count - 1;                
+            }
+
+            ImGui.SameLine();
+            if (ImGui.Button("Duplicar") && scena.world.ParticulasIniciales.Count > 0)
+            {
+                var s = scena.world.ParticulasIniciales[selectedParticulaIndex];
+                scena.world.ParticulasIniciales.Add(new Particula
+                {
+                    Nombre = $"P{scena.world.ParticulasIniciales.Count}",
+                    Masa = s.Masa,
+                    Carga = s.Carga,
+                    Posicion = (s.Posicion ?? Core.Maths.Vector3D.Zero) + new Core.Maths.Vector3D(0.3, 0, 0),   // desplazada para no solaparse
+                    Velocidad = s.Velocidad
+                });
+                selectedParticulaIndex = scena.world.ParticulasIniciales.Count - 1;                
+            }
+
+            ImGui.SameLine();
+            if (ImGui.Button("Eliminar") && scena.world.ParticulasIniciales.Count > 0)
+            {
+                scena.world.ParticulasIniciales.RemoveAt(selectedParticulaIndex);
+                if (selectedParticulaIndex < trails.Count) trails.RemoveAt(selectedParticulaIndex);
+            }
+
+            ImGui.SameLine();
+            if (ImGui.Button("Vaciar"))
+            {
+                scena.world.ParticulasIniciales.Clear();
+                scena.world.ResetParticulas();
+                trails.Clear();
+            }
+
+            if (scena.world.ParticulasIniciales.Count == 0)
+            {
+                ImGui.Text("No hay partículas. Pulsa Añadir.");
+            }
+            else
+            {
+                selectedParticulaIndex = Math.Clamp(selectedParticulaIndex, 0, scena.world.ParticulasIniciales.Count - 1);
+                var names = scena.world.ParticulasIniciales.Select(p => p.Nombre).ToArray(); 
+                ImGui.Combo("Partícula", ref selectedParticulaIndex, names, names.Length);
+                var p = scena.world.ParticulasIniciales[selectedParticulaIndex];
+
+                string name = scena.world.ParticulasIniciales[selectedParticulaIndex].Nombre;
+                if (ImGui.InputText("Nombre", ref name, 32)) scena.world.ParticulasIniciales[selectedParticulaIndex].Nombre = name;
+
+                float mass = (float)p.Masa;
+                if (ImGui.DragFloat("Masa", ref mass, 0.01f, 0.001f, 1000f))
+                {
+                    p.Masa = mass;                    
+                }
+
+                float charge = (float)p.Carga;
+                if (ImGui.DragFloat("Carga", ref charge, 0.05f, -100f, 100f))
+                {
+                    p.Carga = charge;                    
+                }
+
+                var pos = ToV(p.Posicion);
+                if (ImGui.DragFloat3("Posición", ref pos, 0.05f))
+                {
+                    p.Posicion = FromV(pos);
+                    //if (selectedParticulaIndex < trails.Count) trails[selectedParticulaIndex].clear();
+                }
+
+                var vel = ToV(p.Velocidad);
+                if (ImGui.DragFloat3("Velocidad##part", ref vel, 0.05f))
+                {
+                    p.Velocidad = FromV(vel);                    
+                }
+            }
+        }
 
         // --- Simulación ---
         ImGui.Separator();
@@ -750,6 +867,30 @@ internal unsafe class App
         ImGui.SameLine();
         ImGui.Checkbox("Campos", ref scena.ShowCampos);
         ImGui.Checkbox("Etiquetas", ref scena.ShowNames);
+
+        ImGui.Separator();
+        ImGui.Text("Acceso rápido a través de las teclas");
+        ImGui.Text("Tecla        Función");
+        ImGui.Text("R            Resetear");
+        ImGui.Text("T            Mostrar estelas");
+        ImGui.Text("C            Limpiar estelas");
+        ImGui.Text("Arriba       + Tiempo");
+        ImGui.Text("Abajo        - Tiempo");
+        ImGui.Text("Derecha      Sig. particula (Camara)");
+        ImGui.Text("Izquierda    Ant. particula (Camara)");
+        ImGui.Text("O            Centro (Camara)");
+        ImGui.Text("V            Muestra/Oculta vectores");
+        ImGui.Text("E            Muestra/Oculta ejes");
+        ImGui.Text("B            Muestra/Oculta puntos grid");
+        ImGui.Text("F            Muestra/Oculta vectores campos fijos");
+        ImGui.Text("L            Muestra/Oculta Etiquetas");
+        ImGui.Text("Esc          Cerrar");
+
+        ImGui.Separator();
+        ImGui.Text("LFVB Software. S.U.");
+        ImGui.Text("Bajo licencia apache 2.0");
+        ImGui.Text("LFVB Physics V: 1.0");
+
 
         ImGui.End();
     }

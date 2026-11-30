@@ -12,7 +12,8 @@ namespace LfvbPhysics
 {
     public class World
     {
-        public List<Particula> Particulas { get; set; } = new List<Particula>();    
+        public List<Particula> Particulas { get; set; } = new List<Particula>();  
+        public List<Particula> ParticulasIniciales { get; set; } = new List<Particula>();  // Lista para almacenar las partículas iniciales
         public List<IField> Campos { get; set; } = new List<IField>();
         public List<IForce> Fuerzas { get; set; } = new List<IForce>();
 
@@ -32,6 +33,23 @@ namespace LfvbPhysics
             this.ApplyUniformFields= applyUniformFields;
             this.ApplyForces = applyForces;
             this.ApplyLigaduras = applyLigaduras;
+        }
+
+        public void ResetParticulas()
+        {
+            Particulas.Clear();
+            foreach(Particula p in ParticulasIniciales)
+            {
+                Particulas.Add(new Particula
+                {
+                    Nombre = p.Nombre,
+                    Masa = p.Masa,
+                    Carga = p.Carga,
+                    Posicion = new Vector3D(p.Posicion.X, p.Posicion.Y, p.Posicion.Z),
+                    Velocidad = new Vector3D(p.Velocidad.X, p.Velocidad.Y, p.Velocidad.Z),
+                    IsFixed = p.IsFixed
+                });
+            }
         }
 
         public void BorisStep(Particula p, Vector3D e, Vector3D b, double dt)
@@ -170,8 +188,7 @@ namespace LfvbPhysics
                     if(ApplyLigaduras)
                     {
                         LigadurasStep(timeStep); // Apply constraints after updating positions
-                    }
-                    Console.WriteLine($"Particula {particula.Nombre} Posicion = {particula.Posicion}, Velocidad = {particula.Velocidad}, Aceleracion = {particula.Aceleracion}");
+                    }                    
                     pi++;
                 }
 

@@ -34,8 +34,7 @@ namespace Core.Forces.Electromagnetic
             Vector3D fuerza = direccion * fuerzaMagnitud;
             //Aplicar la fuerza a las partículas (Ley de Newton)
             p1.Aceleracion += fuerza / p1.Masa;
-            //p2.Aceleracion -= fuerza / p2.Masa;
-            Console.WriteLine($"Fuerza magnética aplicada entre {p1.Nombre} y {p2.Nombre}: {fuerza}");
+            //p2.Aceleracion -= fuerza / p2.Masa;            
         }
     }
 }

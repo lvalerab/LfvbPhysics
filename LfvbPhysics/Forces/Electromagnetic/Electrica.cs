@@ -24,8 +24,7 @@ namespace Core.Forces.Electromagnetic
             // Aplicar la fuerza a las partículas
             Vector3D fuerza = fuerzaMagnitud * direccion ;
             p1.Aceleracion += (fuerza / p1.Masa);
-            //p2.Aceleracion -= fuerza / p2.Masa;
-            Console.WriteLine($"Fuerza electrica aplicada a {p1.Nombre} por {p2.Nombre}: {fuerza}, direccion: {direccion}, atraccion: {p1.Carga*p2.Carga<=0}");
+            //p2.Aceleracion -= fuerza / p2.Masa;            
         }
     }   
 }

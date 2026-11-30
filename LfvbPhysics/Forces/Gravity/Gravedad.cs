@@ -23,8 +23,7 @@ namespace Core.Forces.Gravity
             Vector3D fuerza = direccion * fuerzaMagnitud;
             // Aplicar la fuerza a las partículas (Newton's Third Law)
             p1.Aceleracion += fuerza / p1.Masa;
-            //p2.Aceleracion -= fuerza / p2.Masa;
-            Console.WriteLine($"Fuerza gravedad entre {p1.Nombre} y {p2.Nombre}: {fuerza}");
+            //p2.Aceleracion -= fuerza / p2.Masa;            
         }
     }    
 }
